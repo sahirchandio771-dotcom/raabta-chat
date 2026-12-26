@@ -1,0 +1,133 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07070b" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-title" content="Raabta" />
+  <link rel="apple-touch-icon" href="/icon-512.png" />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <title>Install Raabta — Android & iPhone</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      min-height: 100vh;
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', sans-serif;
+      background:
+        radial-gradient(ellipse 65% 50% at 15% 10%, rgba(124,58,237,.30), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 92%, rgba(16,185,129,.22), transparent 60%),
+        #07070b;
+      color: #fff;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    .card {
+      width: 100%;
+      max-width: 440px;
+      background: rgba(15, 15, 25, 0.92);
+      border: 1px solid rgba(196, 181, 253, 0.25);
+      border-radius: 28px;
+      padding: 28px 24px;
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+      text-align: center;
+    }
+    .icon {
+      width: 88px;
+      height: 88px;
+      border-radius: 24px;
+      margin: 0 auto 14px;
+      display: block;
+      box-shadow: 0 12px 30px rgba(124, 58, 237, 0.45);
+    }
+    h1 { font-size: 28px; font-weight: 800; letter-spacing: -0.02em; }
+    .sub { font-size: 13px; color: #c4b5fd; margin-top: 6px; line-height: 1.5; }
+    .btn {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      margin-top: 18px;
+      padding: 14px 18px;
+      border-radius: 16px;
+      font-weight: 700;
+      font-size: 14px;
+      text-decoration: none;
+      border: 0;
+      cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+    }
+    .btn:active { transform: scale(0.98); }
+    .btn-android {
+      background: linear-gradient(135deg, #10b981, #7c3aed);
+      color: #fff;
+      box-shadow: 0 10px 24px rgba(16,185,129,.25);
+    }
+    .btn-open {
+      background: #fff;
+      color: #07070b;
+    }
+    .btn-share {
+      background: rgba(124, 58, 237, 0.22);
+      color: #c4b5fd;
+      border: 1px solid rgba(196, 181, 253, 0.35);
+    }
+    .ios-box {
+      margin-top: 18px;
+      text-align: left;
+      background: rgba(24, 24, 39, 0.9);
+      border: 1px solid rgba(196, 181, 253, 0.18);
+      border-radius: 18px;
+      padding: 14px 16px;
+      font-size: 12px;
+      line-height: 1.65;
+      color: #e9d5ff;
+    }
+    .ios-box strong { color: #34d399; display: block; margin-bottom: 4px; font-size: 13px; }
+    .badge {
+      display: inline-block;
+      margin-top: 14px;
+      font-size: 11px;
+      color: #9ca3af;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <img src="/icon-512.png" alt="Raabta" class="icon" />
+    <h1>Raabta</h1>
+    <p class="sub">Global private messaging &amp; 24-hour Status stories.<br />Works worldwide on Android &amp; iPhone.</p>
+
+    <a href="/download/Raabta.apk" class="btn btn-android">Download for Android (APK)</a>
+    <a href="/" class="btn btn-open">Open Raabta Web / iPhone App</a>
+    <button type="button" id="shareBtn" class="btn btn-share">Share Raabta on WhatsApp</button>
+
+    <div class="ios-box">
+      <strong>Install on iPhone (Free, No App Store Needed):</strong>
+      1. Open this link in <b>Safari</b> on your iPhone.<br />
+      2. Tap the <b>Share</b> icon (square with arrow up).<br />
+      3. Tap <b>"Add to Home Screen"</b> &rarr; <b>Add</b>.<br />
+      Raabta will install full-screen with its app icon just like a native app!
+    </div>
+
+    <span class="badge">Raabta &bull; Global Countries Supported</span>
+  </div>
+
+  <script>
+    document.getElementById('shareBtn').addEventListener('click', async function () {
+      const url = window.location.origin + '/install';
+      const text = 'Join me on Raabta! Download for Android or install on iPhone: ' + url;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Raabta', text: text, url: url });
+          return;
+        } catch (e) {}
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    });
+  </script>
+</body>
+</html>

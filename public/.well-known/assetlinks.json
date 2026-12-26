@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.raabta.chat",
+      "sha256_cert_fingerprints": [
+        "DA:7D:BE:D3:1F:68:E9:63:06:50:41:73:DC:15:54:08:1A:FE:7B:37:07:F4:3E:06:88:5E:3D:F1:BC:2F:08:7F"
+      ]
+    }
+  }
+]

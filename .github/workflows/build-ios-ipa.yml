@@ -1,0 +1,73 @@
+name: Build iOS IPA (Unsigned)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+jobs:
+  build-ios:
+    runs-on: macos-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Install dependencies & build web app
+        run: |
+          npm install
+          npm run build
+
+      - name: Configure Capacitor iOS wrapper
+        run: |
+          npm install --no-save @capacitor/core @capacitor/cli @capacitor/ios
+          npx cap init "Raabta" "com.raabta.chat" --web-dir=dist
+          node -e "
+            const fs = require('fs');
+            const cfg = {
+              appId: 'com.raabta.chat',
+              appName: 'Raabta',
+              webDir: 'dist',
+              server: {
+                url: 'https://raabta-217912951482.asia-east1.run.app',
+                cleartext: false
+              }
+            };
+            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
+          "
+          npx cap add ios
+          npx cap sync ios
+
+      - name: Set Raabta iOS app icon
+        run: |
+          if [ -f public/icon-512.png ]; then
+            sips -z 1024 1024 public/icon-512.png --out ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png || true
+          fi
+
+      - name: Build unsigned iOS .app and package .ipa
+        run: |
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+          mkdir -p Payload
+          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -r Raabta-unsigned.ipa Payload
+
+      - name: Upload Raabta-unsigned.ipa artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Raabta-iOS-IPA
+          path: Raabta-unsigned.ipa
+          retention-days: 30

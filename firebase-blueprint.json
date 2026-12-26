@@ -1,0 +1,136 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private authenticated user profile linked to their unique phone number",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "User display name", "maxLength": 60 },
+        "bio": { "type": "string", "description": "User description or about text", "maxLength": 200 },
+        "phone": { "type": "string", "description": "Formatted international phone number", "maxLength": 24 },
+        "phoneKey": { "type": "string", "description": "Normalized digits-only phone key", "maxLength": 15, "pattern": "^[0-9]{7,15}$" },
+        "photoURL": { "type": "string", "description": "Optional avatar URL or compressed image data URI", "maxLength": 120000 },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["uid", "displayName", "bio", "phone", "phoneKey", "photoURL", "createdAt", "updatedAt"]
+    },
+    "PublicUser": {
+      "title": "PublicUser",
+      "description": "PII-free public profile visible to signed-in contacts and chat peers",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string", "description": "Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "Public display name", "maxLength": 60 },
+        "bio": { "type": "string", "description": "Public description or about text", "maxLength": 200 },
+        "photoURL": { "type": "string", "description": "Optional avatar URL or compressed image data URI", "maxLength": 120000 },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["uid", "displayName", "bio", "photoURL", "updatedAt"]
+    },
+    "PhoneDirectoryEntry": {
+      "title": "PhoneDirectoryEntry",
+      "description": "Exact-lookup phone number entry linking a phone number to a user account (no listing allowed)",
+      "type": "object",
+      "properties": {
+        "phoneKey": { "type": "string", "description": "Normalized digits-only phone key", "maxLength": 15, "pattern": "^[0-9]{7,15}$" },
+        "phone": { "type": "string", "description": "Formatted phone number", "maxLength": 24 },
+        "uid": { "type": "string", "description": "Owner Firebase Auth UID", "maxLength": 128 },
+        "displayName": { "type": "string", "description": "Display name", "maxLength": 60 },
+        "bio": { "type": "string", "description": "About description", "maxLength": 200 },
+        "photoURL": { "type": "string", "description": "Optional avatar URL or compressed image data URI", "maxLength": 120000 },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["phoneKey", "phone", "uid", "displayName", "bio", "photoURL", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Owner-private contact record created via Add New Contact",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Owner Firebase Auth UID", "maxLength": 128 },
+        "peerUid": { "type": "string", "description": "Contact's Firebase Auth UID", "maxLength": 128 },
+        "peerPhone": { "type": "string", "description": "Contact's phone number", "maxLength": 24 },
+        "peerPhoneKey": { "type": "string", "description": "Contact's normalized phone key", "maxLength": 15, "pattern": "^[0-9]{7,15}$" },
+        "peerName": { "type": "string", "description": "Contact's display name", "maxLength": 60 },
+        "peerBio": { "type": "string", "description": "Contact's description/bio", "maxLength": 200 },
+        "peerPhotoURL": { "type": "string", "description": "Contact's optional avatar URL or compressed image data URI", "maxLength": 120000 },
+        "favorite": { "type": "boolean", "description": "Whether contact is pinned as favorite" },
+        "chatId": { "type": "string", "description": "Deterministic 1-to-1 chat document ID", "maxLength": 260 },
+        "lastReadAt": { "type": "string", "description": "Last timestamp owner opened this chat" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["ownerId", "peerUid", "peerPhone", "peerPhoneKey", "peerName", "peerBio", "peerPhotoURL", "favorite", "chatId", "lastReadAt", "createdAt", "updatedAt"]
+    },
+    "ChatRoom": {
+      "title": "ChatRoom",
+      "description": "Private 1-to-1 chat room shared by two participants",
+      "type": "object",
+      "properties": {
+        "chatId": { "type": "string", "description": "Deterministic sorted UID pair", "maxLength": 260 },
+        "memberIds": { "type": "array", "description": "Exactly 2 unique participant UIDs" },
+        "lastMessageId": { "type": "string", "description": "ID of latest message document", "maxLength": 128 },
+        "lastMessageText": { "type": "string", "description": "Latest message preview", "maxLength": 2000 },
+        "lastMessageSenderId": { "type": "string", "description": "UID of latest message sender", "maxLength": 128 },
+        "lastMessageAt": { "type": "string", "description": "Latest message timestamp" },
+        "createdAt": { "type": "string", "description": "Room creation timestamp" },
+        "updatedAt": { "type": "string", "description": "Last update timestamp" }
+      },
+      "required": ["chatId", "memberIds", "lastMessageId", "lastMessageText", "lastMessageSenderId", "lastMessageAt", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a private 1-to-1 chat room",
+      "type": "object",
+      "properties": {
+        "senderId": { "type": "string", "description": "Sender Firebase Auth UID", "maxLength": 128 },
+        "text": { "type": "string", "description": "Message body text", "maxLength": 2000 },
+        "createdAt": { "type": "string", "description": "Message creation timestamp" }
+      },
+      "required": ["senderId", "text", "createdAt"]
+    },
+    "StatusPost": {
+      "title": "StatusPost",
+      "description": "24-hour Status/Story post visible only to owner and allowed contact viewers",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Status creator UID", "maxLength": 128 },
+        "ownerName": { "type": "string", "description": "Creator display name", "maxLength": 60 },
+        "ownerPhotoURL": { "type": "string", "description": "Creator avatar", "maxLength": 120000 },
+        "mediaType": { "type": "string", "description": "text | image | video" },
+        "mediaData": { "type": "string", "description": "Empty for text, or compressed base64 photo/video URI", "maxLength": 720000 },
+        "caption": { "type": "string", "description": "Status text or caption", "maxLength": 240 },
+        "bgTheme": { "type": "string", "description": "purple | emerald | obsidian | sunset" },
+        "viewerIds": { "type": "array", "description": "Authorized contact/peer viewer UIDs (max 100)" },
+        "createdAt": { "type": "string", "description": "Creation timestamp" },
+        "expiresAt": { "type": "string", "description": "Expiry timestamp (24h)" }
+      },
+      "required": ["ownerId", "ownerName", "ownerPhotoURL", "mediaType", "mediaData", "caption", "bgTheme", "viewerIds", "createdAt", "expiresAt"]
+    },
+    "StatusView": {
+      "title": "StatusView",
+      "description": "Per-viewer receipt recording who viewed and/or liked a status",
+      "type": "object",
+      "properties": {
+        "viewerUid": { "type": "string", "description": "Viewer UID", "maxLength": 128 },
+        "viewerName": { "type": "string", "description": "Viewer display name", "maxLength": 60 },
+        "viewerPhotoURL": { "type": "string", "description": "Viewer avatar", "maxLength": 120000 },
+        "liked": { "type": "boolean", "description": "Whether viewer liked this status" },
+        "viewedAt": { "type": "string", "description": "Timestamp of view or like update" }
+      },
+      "required": ["viewerUid", "viewerName", "viewerPhotoURL", "liked", "viewedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": { "schema": "UserProfile", "description": "Private owner-only user profile" },
+    "/users_public/{userId}": { "schema": "PublicUser", "description": "PII-free public user profile for active chat headers" },
+    "/phoneDirectory/{phoneKey}": { "schema": "PhoneDirectoryEntry", "description": "Exact phone-number lookup directory (list denied)" },
+    "/contacts/{contactId}": { "schema": "Contact", "description": "Owner-private contact list" },
+    "/chats/{chatId}": { "schema": "ChatRoom", "description": "Private 1-to-1 conversation room" },
+    "/chats/{chatId}/messages/{messageId}": { "schema": "ChatMessage", "description": "Messages inside a 1-to-1 conversation" },
+    "/statuses/{statusId}": { "schema": "StatusPost", "description": "24-hour Status/Story visible to owner and contact viewers" },
+    "/statuses/{statusId}/views/{viewerUid}": { "schema": "StatusView", "description": "Per-viewer view and like receipt" }
+  }
+}

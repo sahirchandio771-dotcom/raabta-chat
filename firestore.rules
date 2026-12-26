@@ -1,0 +1,414 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - users/{userId} (owner-private profile): uid, displayName (1..60), bio (<=200), phone (7..24), phoneKey (7-15 digits), photoURL (HTTPS or compact image data URI <=120KB or ''), createdAt (timestamp), updatedAt (timestamp)
+// - users_public/{userId} (PII-free chat header profile): uid, displayName (1..60), bio (<=200), photoURL (HTTPS or compact image data URI <=120KB or ''), updatedAt (timestamp)
+// - phoneDirectory/{phoneKey} (exact lookup by phone, no list/scraping, no email): phoneKey (7-15 digits), phone (7..24), uid, displayName (1..60), bio (<=200), photoURL (HTTPS or compact image data URI <=120KB or ''), updatedAt (timestamp)
+// - contacts/{contactId} (ID: {ownerId}_{peerUid}, owner-private): ownerId, peerUid, peerPhone, peerPhoneKey, peerName, peerBio, peerPhotoURL, favorite (bool), chatId (canonical sorted), lastReadAt (timestamp), createdAt (timestamp), updatedAt (timestamp)
+// - chats/{chatId} (ID: canonical sorted {uidA}_{uidB}, members-only): chatId, memberIds (list of 2 unique UIDs), lastMessageId (<=128), lastMessageText (<=2000), lastMessageSenderId, lastMessageAt (timestamp), createdAt (timestamp), updatedAt (timestamp)
+// - chats/{chatId}/messages/{messageId} (members-only): senderId, text (1..2000, non-blank), createdAt (timestamp)
+// - statuses/{statusId} (owner + contact viewers only, 24h TTL): ownerId, ownerName, ownerPhotoURL, mediaType ('text'|'image'|'video'), mediaData (bounded data URI), caption (<=240), bgTheme, viewerIds (<=100 unique UIDs), createdAt (timestamp), expiresAt (timestamp)
+// - statuses/{statusId}/views/{viewerUid} (per-viewer view/like receipt): viewerUid, viewerName, viewerPhotoURL, liked (bool), viewedAt (timestamp)
+//
+// Access Matrix:
+// - users/{userId}: get/create/update/delete -> owner only; list -> denied
+// - users_public/{userId}: get -> owner or user sharing a contact/chat; list -> denied; create/update/delete -> owner only
+// - phoneDirectory/{phoneKey}: get -> any authenticated user (exact lookup only); list -> denied; create/update -> owner atomically matching users/{uid}; delete -> owner when users/{uid} deleted or rotated
+// - contacts/{contactId}: get/list/create/update/delete -> owner only
+// - chats/{chatId}: get/list -> members only; create -> member with contact & canonical sorted ID; update -> member with atomic lastMessageId preview; delete -> denied
+// - chats/{chatId}/messages/{messageId}: get/list -> chat member; create -> member & sender; update -> denied; delete -> sender
+// - statuses/{statusId}: get/list -> owner or in viewerIds; create -> owner with valid media bounds & <=25h TTL; update -> owner updating viewerIds only; delete -> owner
+// - statuses/{statusId}/views/{viewerUid}: get -> viewer or status owner; list -> status owner only; create/update -> non-owner authorized viewer (own doc only); delete -> viewer or status owner
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidPhoneKey(key) {
+      return key is string && key.size() >= 7 && key.size() <= 15 && key.matches('^[0-9]{7,15}$');
+    }
+
+    function isValidPhone(phone) {
+      return phone is string && phone.size() >= 7 && phone.size() <= 24 && phone.matches('^[+]?[0-9 ()-]{7,24}$');
+    }
+
+    function isValidOptionalUrl(url) {
+      return url is string
+        && (url == ''
+          || (url.size() <= 2048 && url.matches('^https://[^\\s]+$'))
+          || (url.size() <= 120000 && url.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$')));
+    }
+
+    function isValidUserProfile(data) {
+      return hasRequiredFields(['uid', 'displayName', 'bio', 'phone', 'phoneKey', 'photoURL', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'displayName', 'bio', 'phone', 'phoneKey', 'photoURL', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.trim().size() >= 1 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 200
+        && isValidPhone(data.phone)
+        && isValidPhoneKey(data.phoneKey)
+        && isValidOptionalUrl(data.photoURL)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPublicUser(data) {
+      return hasRequiredFields(['uid', 'displayName', 'bio', 'photoURL', 'updatedAt'])
+        && hasOnlyAllowedFields(['uid', 'displayName', 'bio', 'photoURL', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.trim().size() >= 1 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 200
+        && isValidOptionalUrl(data.photoURL)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidPhoneDirectory(data) {
+      return hasRequiredFields(['phoneKey', 'phone', 'uid', 'displayName', 'bio', 'photoURL', 'updatedAt'])
+        && hasOnlyAllowedFields(['phoneKey', 'phone', 'uid', 'displayName', 'bio', 'photoURL', 'updatedAt'])
+        && isValidPhoneKey(data.phoneKey)
+        && isValidPhone(data.phone)
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.trim().size() >= 1 && data.displayName.size() <= 60
+        && data.bio is string && data.bio.size() <= 200
+        && isValidOptionalUrl(data.photoURL)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidContact(data) {
+      return hasRequiredFields(['ownerId', 'peerUid', 'peerPhone', 'peerPhoneKey', 'peerName', 'peerBio', 'peerPhotoURL', 'favorite', 'chatId', 'lastReadAt', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['ownerId', 'peerUid', 'peerPhone', 'peerPhoneKey', 'peerName', 'peerBio', 'peerPhotoURL', 'favorite', 'chatId', 'lastReadAt', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.peerUid is string && data.peerUid.size() >= 1 && data.peerUid.size() <= 128
+        && isValidPhone(data.peerPhone)
+        && isValidPhoneKey(data.peerPhoneKey)
+        && data.peerName is string && data.peerName.trim().size() >= 1 && data.peerName.size() <= 60
+        && data.peerBio is string && data.peerBio.size() <= 200
+        && isValidOptionalUrl(data.peerPhotoURL)
+        && data.favorite is bool
+        && data.chatId is string && data.chatId.size() >= 3 && data.chatId.size() <= 260
+        && data.lastReadAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidChatRoom(data) {
+      return hasRequiredFields(['chatId', 'memberIds', 'lastMessageId', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && hasOnlyAllowedFields(['chatId', 'memberIds', 'lastMessageId', 'lastMessageText', 'lastMessageSenderId', 'lastMessageAt', 'createdAt', 'updatedAt'])
+        && data.chatId is string && data.chatId.size() >= 3 && data.chatId.size() <= 260
+        && data.memberIds is list
+        && data.memberIds.size() == 2
+        && data.memberIds.toSet().size() == 2
+        && data.memberIds[0] is string && data.memberIds[0].size() >= 1 && data.memberIds[0].size() <= 128
+        && data.memberIds[1] is string && data.memberIds[1].size() >= 1 && data.memberIds[1].size() <= 128
+        && data.lastMessageId is string && data.lastMessageId.size() <= 128
+        && data.lastMessageText is string && data.lastMessageText.size() <= 2000
+        && data.lastMessageSenderId is string && data.lastMessageSenderId.size() >= 1 && data.lastMessageSenderId.size() <= 128
+        && data.lastMessageAt is timestamp
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isCanonicalPairId(chatId, uidA, uidB) {
+      return (uidA < uidB && chatId == (uidA + '_' + uidB))
+        || (uidB < uidA && chatId == (uidB + '_' + uidA));
+    }
+
+    function isValidChatMessage(data) {
+      return hasRequiredFields(['senderId', 'text', 'createdAt'])
+        && hasOnlyAllowedFields(['senderId', 'text', 'createdAt'])
+        && data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128
+        && data.text is string && data.text.trim().size() >= 1 && data.text.size() <= 2000
+        && data.createdAt is timestamp;
+    }
+
+    function isValidStatusMedia(mediaType, mediaData, caption) {
+      return (mediaType == 'text' && mediaData == '' && caption.trim().size() >= 1)
+        || (mediaType == 'image'
+          && mediaData is string
+          && mediaData.size() >= 30
+          && mediaData.size() <= 480000
+          && mediaData.matches('^data:image/(jpeg|png|webp);base64,[A-Za-z0-9+/]+={0,2}$'))
+        || (mediaType == 'video'
+          && mediaData is string
+          && mediaData.size() >= 30
+          && mediaData.size() <= 720000
+          && mediaData.matches('^data:video/(mp4|webm);base64,[A-Za-z0-9+/]+={0,2}$'));
+    }
+
+    function isValidStatus(data) {
+      return hasRequiredFields(['ownerId', 'ownerName', 'ownerPhotoURL', 'mediaType', 'mediaData', 'caption', 'bgTheme', 'viewerIds', 'createdAt', 'expiresAt'])
+        && hasOnlyAllowedFields(['ownerId', 'ownerName', 'ownerPhotoURL', 'mediaType', 'mediaData', 'caption', 'bgTheme', 'viewerIds', 'createdAt', 'expiresAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.ownerName is string && data.ownerName.trim().size() >= 1 && data.ownerName.size() <= 60
+        && isValidOptionalUrl(data.ownerPhotoURL)
+        && data.mediaType in ['text', 'image', 'video']
+        && data.caption is string && data.caption.size() <= 240
+        && data.bgTheme in ['purple', 'emerald', 'obsidian', 'sunset']
+        && isValidStatusMedia(data.mediaType, data.mediaData, data.caption)
+        && data.viewerIds is list
+        && data.viewerIds.size() <= 100
+        && data.viewerIds.toSet().size() == data.viewerIds.size()
+        && data.createdAt is timestamp
+        && data.expiresAt is timestamp;
+    }
+
+    function isValidStatusView(data) {
+      return hasRequiredFields(['viewerUid', 'viewerName', 'viewerPhotoURL', 'liked', 'viewedAt'])
+        && hasOnlyAllowedFields(['viewerUid', 'viewerName', 'viewerPhotoURL', 'liked', 'viewedAt'])
+        && data.viewerUid is string && data.viewerUid.size() >= 1 && data.viewerUid.size() <= 128
+        && data.viewerName is string && data.viewerName.trim().size() >= 1 && data.viewerName.size() <= 60
+        && isValidOptionalUrl(data.viewerPhotoURL)
+        && data.liked is bool
+        && data.viewedAt is timestamp;
+    }
+
+    function isMemberOfChat(chatId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/chats/$(chatId))
+        && request.auth.uid in get(/databases/$(database)/documents/chats/$(chatId)).data.memberIds;
+    }
+
+    function sharesRelationship(userId) {
+      return isAuthenticated()
+        && (exists(/databases/$(database)/documents/contacts/$(request.auth.uid + '_' + userId))
+          || (request.auth.uid < userId && exists(/databases/$(database)/documents/chats/$(request.auth.uid + '_' + userId)))
+          || (userId < request.auth.uid && exists(/databases/$(database)/documents/chats/$(userId + '_' + request.auth.uid))));
+    }
+
+    function isStatusOwner(statusId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/statuses/$(statusId))
+        && get(/databases/$(database)/documents/statuses/$(statusId)).data.ownerId == request.auth.uid;
+    }
+
+    function canReadStatus(statusId) {
+      return isAuthenticated()
+        && exists(/databases/$(database)/documents/statuses/$(statusId))
+        && (get(/databases/$(database)/documents/statuses/$(statusId)).data.ownerId == request.auth.uid
+          || request.auth.uid in get(/databases/$(database)/documents/statuses/$(statusId)).data.viewerIds);
+    }
+
+    function matchesUserProfileAfter(uid, data) {
+      return existsAfter(/databases/$(database)/documents/users/$(uid))
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.phoneKey == data.phoneKey
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.phone == data.phone
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.displayName == data.displayName
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.bio == data.bio
+        && getAfter(/databases/$(database)/documents/users/$(uid)).data.photoURL == data.photoURL;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidUserProfile(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.phoneKey))
+        && getAfter(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.phoneKey)).data.uid == userId
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && isValidUserProfile(request.resource.data)
+        && existsAfter(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.phoneKey))
+        && getAfter(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.phoneKey)).data.uid == userId
+        && (request.resource.data.phoneKey == resource.data.phoneKey
+          || !existsAfter(/databases/$(database)/documents/phoneDirectory/$(resource.data.phoneKey)))
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId)
+        && !existsAfter(/databases/$(database)/documents/phoneDirectory/$(resource.data.phoneKey))
+        && !existsAfter(/databases/$(database)/documents/users_public/$(userId));
+    }
+
+    match /users_public/{userId} {
+      allow get: if isOwner(userId) || sharesRelationship(userId);
+      allow list: if false;
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && isValidPublicUser(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['uid'])
+        && isValidPublicUser(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isOwner(userId)
+        && !existsAfter(/databases/$(database)/documents/users/$(userId));
+    }
+
+    match /phoneDirectory/{phoneKey} {
+      allow get: if isAuthenticated() && isValidPhoneKey(phoneKey);
+      allow list: if false;
+      allow create: if isAuthenticated()
+        && isValidPhoneKey(phoneKey)
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.phoneKey == phoneKey
+        && isValidPhoneDirectory(request.resource.data)
+        && matchesUserProfileAfter(request.auth.uid, request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAuthenticated()
+        && resource.data.uid == request.auth.uid
+        && request.resource.data.uid == request.auth.uid
+        && areImmutableFieldsUnchanged(['uid', 'phoneKey'])
+        && isValidPhoneDirectory(request.resource.data)
+        && matchesUserProfileAfter(request.auth.uid, request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated()
+        && resource.data.uid == request.auth.uid
+        && (!existsAfter(/databases/$(database)/documents/users/$(request.auth.uid))
+          || getAfter(/databases/$(database)/documents/users/$(request.auth.uid)).data.phoneKey != phoneKey);
+    }
+
+    match /contacts/{contactId} {
+      allow get: if isAuthenticated()
+        && ((resource == null
+            && contactId.split('_').size() == 2
+            && contactId.split('_')[0] == request.auth.uid
+            && contactId.split('_')[1] != request.auth.uid)
+          || (resource != null && resource.data.ownerId == request.auth.uid));
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidContact(request.resource.data)
+        && request.resource.data.peerUid != request.auth.uid
+        && contactId == (request.auth.uid + '_' + request.resource.data.peerUid)
+        && isCanonicalPairId(request.resource.data.chatId, request.auth.uid, request.resource.data.peerUid)
+        && exists(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.peerPhoneKey))
+        && get(/databases/$(database)/documents/phoneDirectory/$(request.resource.data.peerPhoneKey)).data.uid == request.resource.data.peerUid
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time;
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'peerUid', 'chatId', 'createdAt'])
+        && isValidContact(request.resource.data)
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+    }
+
+    match /chats/{chatId} {
+      allow get: if isAuthenticated()
+        && ((resource == null
+            && chatId.split('_').size() == 2
+            && request.auth.uid in chatId.split('_')
+            && chatId.split('_')[0] < chatId.split('_')[1])
+          || (resource != null && request.auth.uid in resource.data.memberIds));
+      allow list: if isAuthenticated() && request.auth.uid in resource.data.memberIds;
+      allow create: if isAuthenticated()
+        && isValidChatRoom(request.resource.data)
+        && request.resource.data.chatId == chatId
+        && request.auth.uid in request.resource.data.memberIds
+        && request.resource.data.memberIds[0] < request.resource.data.memberIds[1]
+        && chatId == (request.resource.data.memberIds[0] + '_' + request.resource.data.memberIds[1])
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && ((request.resource.data.memberIds[0] == request.auth.uid
+            && exists(/databases/$(database)/documents/users_public/$(request.resource.data.memberIds[1]))
+            && exists(/databases/$(database)/documents/contacts/$(request.auth.uid + '_' + request.resource.data.memberIds[1])))
+          || (request.resource.data.memberIds[1] == request.auth.uid
+            && exists(/databases/$(database)/documents/users_public/$(request.resource.data.memberIds[0]))
+            && exists(/databases/$(database)/documents/contacts/$(request.auth.uid + '_' + request.resource.data.memberIds[0]))))
+        && request.resource.data.lastMessageId == ''
+        && request.resource.data.lastMessageSenderId == request.auth.uid
+        && request.resource.data.lastMessageText == ''
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastMessageAt == request.time;
+      allow update: if isAuthenticated()
+        && request.auth.uid in resource.data.memberIds
+        && areImmutableFieldsUnchanged(['chatId', 'memberIds', 'createdAt'])
+        && isValidChatRoom(request.resource.data)
+        && request.resource.data.lastMessageId.size() >= 1
+        && request.resource.data.lastMessageSenderId == request.auth.uid
+        && existsAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId))
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.senderId == request.auth.uid
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.text == request.resource.data.lastMessageText
+        && getAfter(/databases/$(database)/documents/chats/$(chatId)/messages/$(request.resource.data.lastMessageId)).data.createdAt == request.time
+        && request.resource.data.updatedAt == request.time
+        && request.resource.data.lastMessageAt == request.time;
+      allow delete: if false;
+
+      match /messages/{messageId} {
+        allow get, list: if isMemberOfChat(chatId);
+        allow create: if isMemberOfChat(chatId)
+          && isValidChatMessage(request.resource.data)
+          && request.resource.data.senderId == request.auth.uid
+          && request.resource.data.createdAt == request.time;
+        allow update: if false;
+        allow delete: if isMemberOfChat(chatId) && resource.data.senderId == request.auth.uid;
+      }
+    }
+
+    match /statuses/{statusId} {
+      allow get, list: if isAuthenticated()
+        && (resource.data.ownerId == request.auth.uid
+          || (request.auth.uid in resource.data.viewerIds && resource.data.expiresAt > request.time));
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && request.resource.data.ownerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+        && request.resource.data.ownerPhotoURL == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photoURL
+        && isValidStatus(request.resource.data)
+        && request.resource.data.createdAt == request.time
+        && request.resource.data.expiresAt > request.time
+        && request.resource.data.expiresAt <= request.time + duration.value(25, 'h');
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && resource.data.expiresAt > request.time
+        && exists(/databases/$(database)/documents/users/$(request.auth.uid))
+        && (!request.resource.data.diff(resource.data).affectedKeys().hasAny(['ownerName', 'ownerPhotoURL'])
+          || (request.resource.data.ownerName == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.displayName
+            && request.resource.data.ownerPhotoURL == get(/databases/$(database)/documents/users/$(request.auth.uid)).data.photoURL))
+        && areImmutableFieldsUnchanged(['ownerId', 'mediaType', 'mediaData', 'caption', 'bgTheme', 'createdAt', 'expiresAt'])
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['viewerIds', 'ownerName', 'ownerPhotoURL'])
+        && isValidStatus(request.resource.data);
+      allow delete: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+
+      match /views/{viewerUid} {
+        allow get: if isAuthenticated()
+          && (request.auth.uid == viewerUid || isStatusOwner(statusId));
+        allow list: if isStatusOwner(statusId);
+        allow create: if isOwner(viewerUid)
+          && canReadStatus(statusId)
+          && !isStatusOwner(statusId)
+          && get(/databases/$(database)/documents/statuses/$(statusId)).data.expiresAt > request.time
+          && exists(/databases/$(database)/documents/users/$(viewerUid))
+          && request.resource.data.viewerName == get(/databases/$(database)/documents/users/$(viewerUid)).data.displayName
+          && request.resource.data.viewerPhotoURL == get(/databases/$(database)/documents/users/$(viewerUid)).data.photoURL
+          && isValidStatusView(request.resource.data)
+          && request.resource.data.viewerUid == viewerUid
+          && request.resource.data.viewedAt == request.time;
+        allow update: if isOwner(viewerUid)
+          && canReadStatus(statusId)
+          && !isStatusOwner(statusId)
+          && get(/databases/$(database)/documents/statuses/$(statusId)).data.expiresAt > request.time
+          && exists(/databases/$(database)/documents/users/$(viewerUid))
+          && request.resource.data.viewerName == get(/databases/$(database)/documents/users/$(viewerUid)).data.displayName
+          && request.resource.data.viewerPhotoURL == get(/databases/$(database)/documents/users/$(viewerUid)).data.photoURL
+          && areImmutableFieldsUnchanged(['viewerUid'])
+          && isValidStatusView(request.resource.data)
+          && request.resource.data.viewedAt == request.time;
+        allow delete: if isOwner(viewerUid) || isStatusOwner(statusId);
+      }
+    }
+
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}
