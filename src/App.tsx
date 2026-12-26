@@ -795,12 +795,16 @@ export function App() {
       handleFirestoreError(err, OperationType.WRITE, `chats/${chatId}`);
     }
 
-    // Share owner's currently active statuses with the newly added contact
-    for (const st of myStatuses) {
-      if (st.viewerIds.includes(entry.uid) || st.viewerIds.length >= 100) continue;
-      void updateDoc(doc(db, 'statuses', st.id), {
-        viewerIds: arrayUnion(entry.uid),
-      }).catch(() => {});
+    // Immediately share owner's currently active statuses with the newly added contact
+    const statusUpdates = myStatuses
+      .filter((st) => !st.viewerIds.includes(entry!.uid) && st.viewerIds.length < 100)
+      .map((st) =>
+        updateDoc(doc(db, 'statuses', st.id), {
+          viewerIds: arrayUnion(entry!.uid),
+        })
+      );
+    if (statusUpdates.length > 0) {
+      await Promise.allSettled(statusUpdates);
     }
 
     setActiveChatId(chatId);
@@ -992,13 +996,27 @@ export function App() {
       }
     }
     const viewerIds = Array.from(viewerSet).slice(0, 100);
-    const expiresAt = Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
+
+    // Always compute expiresAt from server UTC time so wrong phone clocks never fail Firestore rules
+    let nowMs = Date.now();
+    try {
+      const resp = await fetch('/api/time', { cache: 'no-store' });
+      if (resp.ok) {
+        const payload = (await resp.json()) as { nowMs?: number };
+        if (typeof payload.nowMs === 'number' && payload.nowMs > 0) {
+          nowMs = payload.nowMs;
+        }
+      }
+    } catch {
+      // fall back to local clock
+    }
+    const expiresAt = Timestamp.fromMillis(nowMs + 24 * 60 * 60 * 1000);
 
     try {
       await addDoc(collection(db, 'statuses'), {
         ownerId: authUser.uid,
         ownerName: profile.displayName,
-        ownerPhotoURL: isSafePhotoURL(profile.photoURL),
+        ownerPhotoURL: profile.photoURL || '',
         mediaType: data.mediaType,
         mediaData: data.mediaData,
         caption: data.caption,
@@ -1304,6 +1322,26 @@ export function App() {
             </span>
           </div>
         </header>
+
+        {/* 1-tap Message Pop-Up Notification prompt */}
+        {!notifEnabled &&
+          typeof window !== 'undefined' &&
+          'Notification' in window &&
+          Notification.permission === 'default' && (
+            <button
+              type="button"
+              onClick={() => void handleEnableNotifications()}
+              className="flex items-center justify-between gap-2 border-b border-emeraldGlow-500/25 bg-emeraldGlow-500/10 px-4 py-2 text-left text-[11px] font-semibold text-emeraldGlow-400 transition hover:bg-emeraldGlow-500/20"
+            >
+              <span className="flex items-center gap-2">
+                <Bell className="h-3.5 w-3.5 shrink-0" />
+                Tap to enable top pop-up message notifications
+              </span>
+              <span className="rounded-full bg-emeraldGlow-500 px-2 py-0.5 text-[10px] font-bold text-obsidian-950">
+                Allow
+              </span>
+            </button>
+          )}
 
         {/* Status / Stories Strip (right above Search & Chats) */}
         <StatusBar

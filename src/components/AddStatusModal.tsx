@@ -92,7 +92,16 @@ export function AddStatusModal({ onPostStatus, onClose }: AddStatusModalProps) {
       });
       onClose();
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not publish status.');
+      let friendly = 'Could not publish status. Please try again.';
+      if (err instanceof Error) {
+        if (err.message.includes('Missing or insufficient permissions')) {
+          friendly =
+            'Permission denied while posting status. Please check your internet and try again.';
+        } else {
+          friendly = err.message;
+        }
+      }
+      setError(friendly);
     } finally {
       setPosting(false);
     }

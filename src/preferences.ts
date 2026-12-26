@@ -223,21 +223,28 @@ export async function showSystemNotification(
   if (typeof window === 'undefined' || !('Notification' in window)) return;
   if (Notification.permission !== 'granted') return;
 
+  const opts: NotificationOptions & { renotify?: boolean; vibrate?: number[] } = {
+    body,
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: chatId ? `raabta-${chatId}` : `raabta-${Date.now()}`,
+    renotify: true,
+    silent: false,
+    vibrate: [200, 100, 200],
+    data: { chatId: chatId || '' },
+  };
+
   try {
     if ('serviceWorker' in navigator) {
-      const reg = await navigator.serviceWorker.getRegistration();
+      const reg =
+        (await navigator.serviceWorker.getRegistration()) ||
+        (await navigator.serviceWorker.ready.catch(() => undefined));
       if (reg && reg.showNotification) {
-        await reg.showNotification(title, {
-          body,
-          icon: '/icon-192.png',
-          badge: '/icon-192.png',
-          tag: chatId ? `raabta-${chatId}` : 'raabta-msg',
-          data: { chatId: chatId || '' },
-        });
+        await reg.showNotification(title, opts);
         return;
       }
     }
-    new Notification(title, { body, icon: '/icon-192.png' });
+    new Notification(title, opts);
   } catch {
     // Notification blocked on unsupported host
   }
