@@ -38,7 +38,11 @@ export function StatusBar({
           Status
         </span>
         <span className="text-[10px] font-medium text-emeraldGlow-400/85">
-          {hasMine ? `${myStatuses.length} active` : '24h updates'}
+          {contactGroups.length > 0
+            ? `${contactGroups.length} ${contactGroups.length === 1 ? 'contact' : 'contacts'} · ${hasMine ? `${myStatuses.length} yours` : '24h'}`
+            : hasMine
+              ? `${myStatuses.length} active`
+              : '24h updates'}
         </span>
       </div>
 

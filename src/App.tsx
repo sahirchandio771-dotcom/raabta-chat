@@ -287,27 +287,47 @@ export function App() {
         () => {}
       );
 
-      unsubContactStatuses = onSnapshot(
-        query(
-          collection(db, 'statuses'),
-          where('viewerIds', 'array-contains', user.uid),
-          where('expiresAt', '>', Timestamp.fromMillis(Date.now() + 5000))
-        ),
-        (snap) => {
-          const now = Date.now();
-          const list = snap.docs
-            .map((d) => ({ id: d.id, ...(d.data() as Omit<StatusPost, 'id'>) }))
-            .filter((s) => (s.expiresAt?.toMillis?.() ?? 0) > now)
-            .sort(
-              (a, b) =>
-                (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)
-            );
-          setContactStatuses(list);
-        },
-        (err) => {
-          console.error('Status listener error:', err);
+      const startContactStatusListener = async () => {
+        let baseMs = Date.now() + 60000;
+        try {
+          const resp = await fetch('/api/time', { cache: 'no-store' });
+          if (resp.ok) {
+            const payload = (await resp.json()) as { nowMs?: number };
+            if (typeof payload.nowMs === 'number' && payload.nowMs > 0) {
+              baseMs = payload.nowMs + 15000;
+            }
+          }
+        } catch {
+          // fallback to local time + 60s safety margin
         }
-      );
+
+        if (auth.currentUser?.uid !== user.uid) return;
+        unsubContactStatuses?.();
+        unsubContactStatuses = onSnapshot(
+          query(
+            collection(db, 'statuses'),
+            where('viewerIds', 'array-contains', user.uid),
+            where('expiresAt', '>', Timestamp.fromMillis(baseMs))
+          ),
+          (snap) => {
+            const now = Date.now();
+            const list = snap.docs
+              .map((d) => ({ id: d.id, ...(d.data() as Omit<StatusPost, 'id'>) }))
+              .filter((s) => (s.expiresAt?.toMillis?.() ?? 0) > now - 300000)
+              .sort(
+                (a, b) =>
+                  (a.createdAt?.toMillis?.() ?? 0) - (b.createdAt?.toMillis?.() ?? 0)
+              );
+            setContactStatuses(list);
+          },
+          (err) => {
+            console.error('Status listener error:', err);
+            setErrorBanner('Could not load contact statuses. Please refresh.');
+          }
+        );
+      };
+
+      void startContactStatusListener();
 
       unsubProfile = onSnapshot(
         doc(db, 'users', user.uid),
@@ -891,10 +911,43 @@ export function App() {
     }
   };
 
+  // Auto-share any already-posted active statuses with all active contacts & chat peers
+  useEffect(() => {
+    if (!authUser || myStatuses.length === 0) return;
+    const friendUids = new Set<string>();
+    for (const c of contacts) {
+      if (c.peerUid && c.peerUid !== authUser.uid) friendUids.add(c.peerUid);
+    }
+    for (const ch of chats) {
+      for (const m of ch.memberIds) {
+        if (m && m !== authUser.uid) friendUids.add(m);
+      }
+    }
+    if (friendUids.size === 0) return;
+
+    for (const st of myStatuses) {
+      const missing = Array.from(friendUids).filter((uid) => !st.viewerIds.includes(uid));
+      if (missing.length === 0) continue;
+      const room = Math.max(0, 100 - st.viewerIds.length);
+      const toAdd = missing.slice(0, room);
+      if (toAdd.length === 0) continue;
+      void updateDoc(doc(db, 'statuses', st.id), {
+        viewerIds: arrayUnion(...toAdd),
+      }).catch((err) => {
+        console.error('Auto-share status error:', err);
+      });
+    }
+  }, [authUser, myStatuses, contacts, chats]);
+
   const contactStatusGroups = useMemo<StatusGroup[]>(() => {
     const allowedOwners = new Set<string>();
     for (const c of contacts) {
       if (c.peerUid && c.peerUid !== authUser?.uid) allowedOwners.add(c.peerUid);
+    }
+    for (const ch of chats) {
+      for (const m of ch.memberIds) {
+        if (m && m !== authUser?.uid) allowedOwners.add(m);
+      }
     }
 
     const map = new Map<string, StatusGroup>();
@@ -920,7 +973,7 @@ export function App() {
       const bLast = b.items[b.items.length - 1]?.createdAt?.toMillis?.() ?? 0;
       return bLast - aLast;
     });
-  }, [contactStatuses, contacts, authUser, peerProfiles]);
+  }, [contactStatuses, contacts, chats, authUser, peerProfiles]);
 
   const handlePostStatus = async (data: {
     mediaType: StatusMediaType;
@@ -932,6 +985,11 @@ export function App() {
     const viewerSet = new Set<string>();
     for (const c of contacts) {
       if (c.peerUid && c.peerUid !== authUser.uid) viewerSet.add(c.peerUid);
+    }
+    for (const ch of chats) {
+      for (const m of ch.memberIds) {
+        if (m && m !== authUser.uid) viewerSet.add(m);
+      }
     }
     const viewerIds = Array.from(viewerSet).slice(0, 100);
     const expiresAt = Timestamp.fromMillis(Date.now() + 24 * 60 * 60 * 1000);
