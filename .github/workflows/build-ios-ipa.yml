@@ -42,7 +42,7 @@ jobs:
           struct RaabtaApp: App {
               var body: some Scene {
                   WindowGroup {
-                      SafariView(url: URL(string: "https://raabta-217912951482.asia-east1.run.app")!)
+                      SafariView(url: URL(string: "https://raabta-217912951482.asia-east1.run.app/app")!)
                           .ignoresSafeArea()
                           .background(Color(red: 7/255, green: 7/255, blue: 11/255))
                   }

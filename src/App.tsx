@@ -1022,8 +1022,8 @@ export function App() {
   };
 
   const handleShareApp = async () => {
-    const shareUrl = `${window.location.origin}/install`;
-    const shareText = `Join me on Raabta! Download for Android or install on iPhone: ${shareUrl}`;
+    const shareUrl = `${window.location.origin}/`;
+    const shareText = `Download Raabta for Android (.APK) & iPhone (.IPA): ${shareUrl}`;
     if (navigator.share) {
       try {
         await navigator.share({ title: 'Raabta', text: shareText, url: shareUrl });

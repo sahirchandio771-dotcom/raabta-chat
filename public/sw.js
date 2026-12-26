@@ -9,7 +9,7 @@ self.addEventListener('activate', (event) => {
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
   const chatId = event.notification.data && event.notification.data.chatId;
-  const targetUrl = chatId ? `/?chat=${encodeURIComponent(chatId)}` : '/';
+  const targetUrl = chatId ? `/app?chat=${encodeURIComponent(chatId)}` : '/app';
 
   event.waitUntil(
     self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((clients) => {

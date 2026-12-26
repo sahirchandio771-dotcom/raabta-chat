@@ -1,0 +1,292 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#07070b" />
+  <meta name="description" content="Raabta — Global private messaging, 24-hour Status stories, custom themes, and Security PIN lock for Android and iPhone." />
+  <link rel="icon" type="image/png" href="/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icon-512.png" />
+  <title>Raabta — Private Messaging App Download</title>
+  <style>
+    :root {
+      --bg: #07070b;
+      --surface: #0f0f19;
+      --surface-2: #171726;
+      --purple: #7c3aed;
+      --lavender: #c4b5fd;
+      --green: #10b981;
+      --green-light: #34d399;
+      --border: rgba(196, 181, 253, 0.18);
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
+      background:
+        radial-gradient(ellipse 65% 45% at 15% 5%, rgba(124, 58, 237, 0.28), transparent 60%),
+        radial-gradient(ellipse 60% 45% at 88% 20%, rgba(16, 185, 129, 0.20), transparent 60%),
+        radial-gradient(ellipse 55% 40% at 50% 95%, rgba(196, 181, 253, 0.12), transparent 60%),
+        var(--bg);
+      color: #fff;
+      line-height: 1.6;
+      min-height: 100vh;
+    }
+    .container { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+    nav {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 20px 0;
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; font-size: 20px; letter-spacing: -0.02em; }
+    .brand img { width: 40px; height: 40px; border-radius: 12px; box-shadow: 0 6px 20px rgba(124, 58, 237, 0.4); }
+    .nav-links { display: flex; gap: 20px; font-size: 13px; font-weight: 600; }
+    .nav-links a { color: var(--lavender); text-decoration: none; opacity: 0.85; transition: opacity 0.15s; }
+    .nav-links a:hover { opacity: 1; color: var(--green-light); }
+
+    .hero {
+      padding: 48px 0 56px;
+      text-align: center;
+      display: flex; flex-direction: column; align-items: center;
+    }
+    .hero-icon {
+      width: 104px; height: 104px; border-radius: 28px; margin-bottom: 24px;
+      box-shadow: 0 20px 50px rgba(124, 58, 237, 0.45), 0 0 0 1px rgba(255,255,255,0.18);
+      animation: float 4s ease-in-out infinite;
+    }
+    @keyframes float { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-8px); } }
+    .pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 14px; border-radius: 999px;
+      background: rgba(16, 185, 129, 0.14);
+      border: 1px solid rgba(52, 211, 153, 0.35);
+      color: var(--green-light); font-size: 12px; font-weight: 700;
+      margin-bottom: 18px;
+    }
+    .pill-dot { width: 7px; height: 7px; border-radius: 999px; background: var(--green-light); }
+    h1 {
+      font-size: clamp(32px, 6vw, 56px);
+      font-weight: 800; letter-spacing: -0.03em; line-height: 1.1;
+      max-width: 760px;
+    }
+    .gradient-text {
+      background: linear-gradient(120deg, #c4b5fd, #8b5cf6, #34d399);
+      -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    }
+    .hero p {
+      margin-top: 16px; max-width: 600px;
+      font-size: 16px; color: rgba(226, 232, 240, 0.85);
+    }
+    .cta-row {
+      margin-top: 30px; display: flex; flex-wrap: wrap; gap: 14px; justify-content: center;
+      width: 100%; max-width: 620px;
+    }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+      padding: 15px 26px; border-radius: 16px;
+      font-size: 15px; font-weight: 700; text-decoration: none; border: 0; cursor: pointer;
+      transition: transform 0.15s ease, filter 0.15s ease;
+      min-width: 240px; flex: 1;
+    }
+    .btn:hover { transform: translateY(-2px); filter: brightness(1.08); }
+    .btn-android {
+      background: linear-gradient(135deg, #10b981, #7c3aed);
+      color: #fff; box-shadow: 0 12px 30px rgba(16, 185, 129, 0.28);
+    }
+    .btn-ios {
+      background: #fff; color: #07070b;
+      box-shadow: 0 12px 30px rgba(196, 181, 253, 0.2);
+    }
+    .btn-share {
+      margin-top: 14px; background: rgba(124, 58, 237, 0.2);
+      border: 1px solid rgba(196, 181, 253, 0.35); color: var(--lavender);
+      padding: 11px 22px; font-size: 13px; border-radius: 14px; min-width: auto; flex: 0;
+    }
+
+    section { padding: 48px 0; }
+    .section-title { text-align: center; margin-bottom: 32px; }
+    .section-title h2 { font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing: -0.02em; }
+    .section-title p { color: var(--lavender); font-size: 14px; margin-top: 6px; opacity: 0.85; }
+
+    .grid {
+      display: grid; gap: 16px;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+    }
+    .card {
+      background: rgba(15, 15, 25, 0.9);
+      border: 1px solid var(--border);
+      border-radius: 22px; padding: 22px;
+      transition: border-color 0.2s, transform 0.2s;
+    }
+    .card:hover { border-color: rgba(52, 211, 153, 0.5); transform: translateY(-3px); }
+    .card-badge {
+      display: inline-flex; width: 42px; height: 42px; border-radius: 14px;
+      align-items: center; justify-content: center; font-size: 20px; margin-bottom: 12px;
+      background: linear-gradient(135deg, rgba(124, 58, 237, 0.35), rgba(16, 185, 129, 0.25));
+      border: 1px solid rgba(196, 181, 253, 0.25);
+    }
+    .card h3 { font-size: 16px; font-weight: 700; margin-bottom: 6px; color: #fff; }
+    .card p { font-size: 13.5px; color: rgba(203, 213, 225, 0.82); }
+
+    .install-grid { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+    .install-card {
+      background: var(--surface-2); border: 1px solid var(--border);
+      border-radius: 22px; padding: 24px;
+    }
+    .install-card h3 { font-size: 18px; font-weight: 800; margin-bottom: 12px; }
+    .install-card.android h3 { color: var(--green-light); }
+    .install-card.ios h3 { color: var(--lavender); }
+    .install-card ol { padding-left: 20px; font-size: 13.5px; color: rgba(226, 232, 240, 0.9); }
+    .install-card li { margin-bottom: 8px; }
+    .note {
+      margin-top: 12px; font-size: 12px; color: #fcd34d;
+      background: rgba(251, 191, 36, 0.08); border: 1px solid rgba(251, 191, 36, 0.25);
+      border-radius: 12px; padding: 10px 12px;
+    }
+
+    footer {
+      border-top: 1px solid rgba(196, 181, 253, 0.14);
+      padding: 28px 0 40px; text-align: center;
+      font-size: 12px; color: rgba(148, 163, 184, 0.8);
+    }
+    @media (max-width: 600px) {
+      .nav-links { display: none; }
+      .hero { padding-top: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <nav>
+      <div class="brand">
+        <img src="/icon-192.png" alt="Raabta" />
+        <span>Raabta</span>
+      </div>
+      <div class="nav-links">
+        <a href="#about">About</a>
+        <a href="#features">Features</a>
+        <a href="#install">How to Install</a>
+      </div>
+    </nav>
+
+    <header class="hero">
+      <img src="/icon-512.png" alt="Raabta App Icon" class="hero-icon" />
+      <div class="pill"><span class="pill-dot"></span> Global Private Messaging App</div>
+      <h1>Stay connected with <span class="gradient-text">Raabta</span></h1>
+      <p>
+        A modern, stylish messaging app for Android and iPhone featuring real-time private chats, 24-hour Status stories with photos &amp; videos, custom text themes, and built-in PIN security — connecting people worldwide.
+      </p>
+
+      <div class="cta-row">
+        <a href="/download/Raabta.apk" download="Raabta.apk" class="btn btn-android">
+          &#11015;&#65039; Download for Android (.APK)
+        </a>
+        <a href="/download/Raabta.ipa" download="Raabta.ipa" class="btn btn-ios">
+          &#11015;&#65039; Download for iPhone (.IPA)
+        </a>
+      </div>
+
+      <button type="button" id="shareBtn" class="btn btn-share">
+        Share Raabta Download Page on WhatsApp
+      </button>
+    </header>
+
+    <section id="about">
+      <div class="section-title">
+        <h2>About Raabta</h2>
+        <p>Built for simple, private, and expressive conversations across every country.</p>
+      </div>
+      <div class="card">
+        <p style="font-size: 14.5px; color: rgba(241,245,249,0.92); line-height: 1.75;">
+          <strong>Raabta</strong> brings clean, clutter-free messaging to your phone with zero pre-added contacts and zero distractions. Sign in securely, register your international phone number, upload your profile photo from your gallery, and add only the people you want to talk to. With custom text themes, wallpapers, 24-hour Status updates with real-time viewer lists and likes, instant message alerts, and a private 4-digit Security PIN lock, Raabta puts your conversations and style first.
+        </p>
+      </div>
+    </section>
+
+    <section id="features">
+      <div class="section-title">
+        <h2>What You Can Do With Raabta</h2>
+        <p>Everything inside the Android and iPhone app at a glance.</p>
+      </div>
+      <div class="grid">
+        <div class="card">
+          <div class="card-badge">&#128172;</div>
+          <h3>Real-Time Private Chats</h3>
+          <p>Instant one-to-one messaging with delivery timestamps, unread indicators, favorites, search, and message deletion.</p>
+        </div>
+        <div class="card">
+          <div class="card-badge">&#10024;</div>
+          <h3>24-Hour Status Stories</h3>
+          <p>Share photos, short video clips, or colorful text statuses with your contacts. See exactly who viewed and liked your updates.</p>
+        </div>
+        <div class="card">
+          <div class="card-badge">&#127757;</div>
+          <h3>Global Phone Numbers</h3>
+          <p>Connect with friends in any country using the international country code selector or any full + number.</p>
+        </div>
+        <div class="card">
+          <div class="card-badge">&#127912;</div>
+          <h3>Custom Text Themes &amp; Wallpapers</h3>
+          <p>Switch between 5 message themes, 3 font sizes, 3 bubble styles, and 4 rich dark wallpapers with live preview.</p>
+        </div>
+        <div class="card">
+          <div class="card-badge">&#128247;</div>
+          <h3>Gallery Profile Photos &amp; Bios</h3>
+          <p>Upload your profile picture straight from your gallery, set your display name and description, and update them anytime.</p>
+        </div>
+        <div class="card">
+          <div class="card-badge">&#128274;</div>
+          <h3>Notifications &amp; PIN Lock</h3>
+          <p>Get instant message popups with a soft sound chime and protect your chats with a 4-digit Security PIN lock on your device.</p>
+        </div>
+      </div>
+    </section>
+
+    <section id="install">
+      <div class="section-title">
+        <h2>How to Install</h2>
+        <p>Choose your device below after downloading.</p>
+      </div>
+      <div class="install-grid">
+        <div class="install-card android">
+          <h3>Android (.APK)</h3>
+          <ol>
+            <li>Tap <strong>Download for Android (.APK)</strong> above to save <code>Raabta.apk</code>.</li>
+            <li>Open the downloaded file on your phone.</li>
+            <li>If prompted, allow <strong>Install unknown apps</strong> for your browser.</li>
+            <li>Tap <strong>Install</strong>, open <strong>Raabta</strong>, and sign in to start chatting.</li>
+          </ol>
+        </div>
+        <div class="install-card ios">
+          <h3>iPhone (.IPA)</h3>
+          <ol>
+            <li>Tap <strong>Download for iPhone (.IPA)</strong> above to save <code>Raabta.ipa</code>.</li>
+            <li>Install using <strong>AltStore</strong>, <strong>Sideloadly</strong>, or your Apple Developer certificate / TestFlight signing tool.</li>
+            <li>Once signed and installed, trust the developer profile in <strong>Settings &rarr; General &rarr; VPN &amp; Device Management</strong> and launch <strong>Raabta</strong>.</li>
+          </ol>
+          <div class="note">
+            Note: Because Apple blocks direct unsigned .IPA installation from browsers, the file provided here is an unsigned .IPA ready for sideloading or signing with an Apple Developer account.
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <footer>
+      <strong>Raabta</strong> &bull; Private Messaging for Android &amp; iPhone
+    </footer>
+  </div>
+
+  <script>
+    document.getElementById('shareBtn').addEventListener('click', async function () {
+      const url = window.location.origin + '/';
+      const text = 'Download Raabta for Android (.APK) & iPhone (.IPA): ' + url;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: 'Raabta', text: text, url: url });
+          return;
+        } catch (e) {}
+      }
+      window.open('https://wa.me/?text=' + encodeURIComponent(text), '_blank');
+    });
+  </script>
+</body>
+</html>

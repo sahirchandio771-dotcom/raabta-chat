@@ -21,4 +21,6 @@ android-app/
 *.jks
 *.keystore
 /Raabta.apk
+/Raabta.ipa
 public/download/*.apk
+public/download/*.ipa

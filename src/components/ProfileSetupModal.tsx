@@ -798,11 +798,13 @@ export function ProfileSetupModal({
             </div>
 
             <a
-              href="/install"
+              href="/"
+              target="_blank"
+              rel="noopener noreferrer"
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-royal-400/40 bg-royal-600/20 px-4 py-3 text-xs font-bold text-royal-300 transition hover:bg-royal-600 hover:text-white"
             >
               <Download className="h-4 w-4" />
-              Share / Install on Android &amp; iPhone
+              About &amp; Download Website
             </a>
 
             <a
@@ -810,7 +812,15 @@ export function ProfileSetupModal({
               className="flex w-full items-center justify-center gap-2 rounded-2xl border border-emeraldGlow-500/40 bg-emeraldGlow-500/15 px-4 py-3 text-xs font-bold text-emeraldGlow-400 transition hover:bg-emeraldGlow-500 hover:text-obsidian-950"
             >
               <Download className="h-4 w-4" />
-              Direct Download Android APK
+              Download Android (.APK)
+            </a>
+
+            <a
+              href="/download/Raabta.ipa"
+              className="flex w-full items-center justify-center gap-2 rounded-2xl border border-white/20 bg-white/10 px-4 py-3 text-xs font-bold text-white transition hover:bg-white hover:text-obsidian-950"
+            >
+              <Download className="h-4 w-4" />
+              Download iPhone (.IPA)
             </a>
 
             <button
