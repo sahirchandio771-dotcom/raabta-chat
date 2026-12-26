@@ -23,6 +23,7 @@ import {
   AlertTriangle,
   Bell,
   BellOff,
+  Lock,
   LogOut,
   MessageSquarePlus,
   MessageSquareText,
@@ -77,6 +78,7 @@ import { SplashScreen } from './components/SplashScreen';
 import { StatusBar, type StatusGroup } from './components/StatusBar';
 import { AddStatusModal } from './components/AddStatusModal';
 import { StatusViewerModal } from './components/StatusViewerModal';
+import { PinLockScreen, getPinHash, savePinHash } from './components/PinLockScreen';
 
 interface ToastNotification {
   id: number;
@@ -120,7 +122,10 @@ export function App() {
   const [viewerStatuses, setViewerStatuses] = useState<StatusPost[] | null>(null);
   const [myStatuses, setMyStatuses] = useState<StatusPost[]>([]);
   const [contactStatuses, setContactStatuses] = useState<StatusPost[]>([]);
+  const [pinHash, setPinHash] = useState('');
+  const [isLocked, setIsLocked] = useState(false);
   const [errorBanner, setErrorBanner] = useState('');
+  const hiddenAtRef = useRef<number | null>(null);
 
   const topMenuRef = useRef<HTMLDivElement | null>(null);
   const initialChatsLoadedRef = useRef(false);
@@ -153,6 +158,22 @@ export function App() {
     const t = setTimeout(() => setShowSplash(false), 1100);
     return () => clearTimeout(t);
   }, []);
+
+  // Auto-lock after returning from background > 60s when PIN is enabled
+  useEffect(() => {
+    const handleVisibility = () => {
+      if (document.visibilityState === 'hidden') {
+        hiddenAtRef.current = Date.now();
+      } else if (document.visibilityState === 'visible' && pinHash) {
+        if (hiddenAtRef.current && Date.now() - hiddenAtRef.current > 60000) {
+          setIsLocked(true);
+        }
+        hiddenAtRef.current = null;
+      }
+    };
+    document.addEventListener('visibilitychange', handleVisibility);
+    return () => document.removeEventListener('visibilitychange', handleVisibility);
+  }, [pinHash]);
 
   // Register Service Worker for system notifications & notification tap routing
   useEffect(() => {
@@ -240,9 +261,14 @@ export function App() {
         setPeerProfiles({});
         setActiveChatId(null);
         setMessages([]);
+        setPinHash('');
+        setIsLocked(false);
         return;
       }
 
+      const savedHash = getPinHash(user.uid);
+      setPinHash(savedHash);
+      setIsLocked(Boolean(savedHash));
       setProfileLoading(true);
 
       unsubMyStatuses = onSnapshot(
@@ -998,6 +1024,23 @@ export function App() {
     );
   }
 
+  if (isLocked && pinHash) {
+    return (
+      <PinLockScreen
+        uid={authUser.uid}
+        userName={profile.displayName.split(/\s+/)[0] || profile.displayName}
+        expectedHash={pinHash}
+        onUnlock={() => setIsLocked(false)}
+        onForgotSignOut={() => {
+          savePinHash(authUser.uid, '');
+          setPinHash('');
+          setIsLocked(false);
+          void handleSignOut();
+        }}
+      />
+    );
+  }
+
   const firstName = profile.displayName.split(/\s+/)[0] || profile.displayName;
   const wallpaperClass = WALLPAPER_CLASSES[preferences.wallpaper];
 
@@ -1164,6 +1207,19 @@ export function App() {
                       <Share2 className="h-4 w-4" />
                       Share App on WhatsApp
                     </button>
+                    {pinHash && (
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setTopMenuOpen(false);
+                          setIsLocked(true);
+                        }}
+                        className="flex w-full items-center gap-3 px-4 py-2.5 text-left text-xs font-semibold text-royal-300 transition hover:bg-royal-600/25"
+                      >
+                        <Lock className="h-4 w-4 text-emeraldGlow-400" />
+                        Lock App Now
+                      </button>
+                    )}
                     <div className="my-1 border-t border-white/10" />
                     <button
                       type="button"
@@ -1461,6 +1517,12 @@ export function App() {
           existingProfile={profile}
           preferences={preferences}
           onPreferencesChange={handlePreferencesChange}
+          hasPin={Boolean(pinHash)}
+          onPinHashChange={(h) => setPinHash(h)}
+          onLockNow={() => {
+            setShowSettings(false);
+            setIsLocked(true);
+          }}
           onSave={handleSaveProfile}
           onClose={() => setShowSettings(false)}
           onSignOut={handleSignOut}

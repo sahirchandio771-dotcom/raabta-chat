@@ -13,47 +13,135 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: '22'
+      - name: Install XcodeGen
+        run: brew install xcodegen
 
-      - name: Install dependencies & build web app
+      - name: Generate pure Swift iOS app (zero external dependencies)
         run: |
-          npm install
-          npm run build
+          mkdir -p ios-native/Sources ios-native/Assets.xcassets/AppIcon.appiconset
+          cat <<'EOF' > ios-native/Sources/RaabtaApp.swift
+          import SwiftUI
+          import SafariServices
 
-      - name: Configure Capacitor iOS wrapper
-        run: |
-          npm install --no-save @capacitor/core @capacitor/cli @capacitor/ios
-          npx cap init "Raabta" "com.raabta.chat" --web-dir=dist
-          node -e "
-            const fs = require('fs');
-            const cfg = {
-              appId: 'com.raabta.chat',
-              appName: 'Raabta',
-              webDir: 'dist',
-              server: {
-                url: 'https://raabta-217912951482.asia-east1.run.app',
-                cleartext: false
+          struct SafariView: UIViewControllerRepresentable {
+              let url: URL
+              func makeUIViewController(context: Context) -> SFSafariViewController {
+                  let config = SFSafariViewController.Configuration()
+                  config.barCollapsingEnabled = true
+                  config.entersReaderIfAvailable = false
+                  let vc = SFSafariViewController(url: url, configuration: config)
+                  vc.preferredBarTintColor = UIColor(red: 7/255, green: 7/255, blue: 11/255, alpha: 1)
+                  vc.preferredControlTintColor = UIColor(red: 52/255, green: 211/255, blue: 153/255, alpha: 1)
+                  vc.dismissButtonStyle = .close
+                  return vc
               }
-            };
-            fs.writeFileSync('capacitor.config.json', JSON.stringify(cfg, null, 2));
-          "
-          npx cap add ios
-          npx cap sync ios
+              func updateUIViewController(_ uiViewController: SFSafariViewController, context: Context) {}
+          }
 
-      - name: Set Raabta iOS app icon
-        run: |
-          if [ -f public/icon-512.png ]; then
-            sips -z 1024 1024 public/icon-512.png --out ios/App/App/Assets.xcassets/AppIcon.appiconset/AppIcon-512@2x.png || true
-          fi
+          @main
+          struct RaabtaApp: App {
+              var body: some Scene {
+                  WindowGroup {
+                      SafariView(url: URL(string: "https://raabta-217912951482.asia-east1.run.app")!)
+                          .ignoresSafeArea()
+                          .background(Color(red: 7/255, green: 7/255, blue: 11/255))
+                  }
+              }
+          }
+          EOF
 
-      - name: Build unsigned iOS .app and package .ipa
+          cat <<'EOF' > ios-native/Info.plist
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0">
+          <dict>
+            <key>CFBundleDisplayName</key>
+            <string>Raabta</string>
+            <key>CFBundleIdentifier</key>
+            <string>com.raabta.chat</string>
+            <key>CFBundleName</key>
+            <string>Raabta</string>
+            <key>CFBundleShortVersionString</key>
+            <string>1.0</string>
+            <key>CFBundleVersion</key>
+            <string>1</string>
+            <key>CFBundlePackageType</key>
+            <string>APPL</string>
+            <key>CFBundleExecutable</key>
+            <string>$(EXECUTABLE_NAME)</string>
+            <key>LSRequiresIPhoneOS</key>
+            <true/>
+            <key>UILaunchScreen</key>
+            <dict>
+              <key>UIColorName</key>
+              <string>LaunchBg</string>
+            </dict>
+            <key>UISupportedInterfaceOrientations</key>
+            <array>
+              <string>UIInterfaceOrientationPortrait</string>
+            </array>
+            <key>CFBundleIconName</key>
+            <string>AppIcon</string>
+          </dict>
+          </plist>
+          EOF
+
+          mkdir -p ios-native/Assets.xcassets/LaunchBg.colorset
+          cat <<'EOF' > ios-native/Assets.xcassets/LaunchBg.colorset/Contents.json
+          {
+            "colors": [
+              {
+                "color": {
+                  "color-space": "srgb",
+                  "components": { "alpha": "1.000", "blue": "0.043", "green": "0.027", "red": "0.027" }
+                },
+                "idiom": "universal"
+              }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          EOF
+
+          sips -z 1024 1024 public/icon-512.png --out ios-native/Assets.xcassets/AppIcon.appiconset/icon-1024.png
+          cat <<'EOF' > ios-native/Assets.xcassets/AppIcon.appiconset/Contents.json
+          {
+            "images": [
+              { "filename": "icon-1024.png", "idiom": "universal", "platform": "ios", "size": "1024x1024" }
+            ],
+            "info": { "author": "xcode", "version": 1 }
+          }
+          EOF
+
+          cat <<'EOF' > ios-native/project.yml
+          name: Raabta
+          options:
+            bundleIdPrefix: com.raabta
+            deploymentTarget:
+              iOS: "15.0"
+          targets:
+            Raabta:
+              type: application
+              platform: iOS
+              sources:
+                - path: Sources
+                - path: Assets.xcassets
+              info:
+                path: Info.plist
+              settings:
+                PRODUCT_BUNDLE_IDENTIFIER: com.raabta.chat
+                PRODUCT_NAME: Raabta
+                SWIFT_VERSION: "5.0"
+                TARGETED_DEVICE_FAMILY: "1"
+                ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+          EOF
+
+          cd ios-native && xcodegen generate
+
+      - name: Build unsigned Raabta.app and package Raabta-unsigned.ipa
         run: |
           xcodebuild \
-            -project ios/App/App.xcodeproj \
-            -scheme App \
+            -project ios-native/Raabta.xcodeproj \
+            -scheme Raabta \
             -configuration Release \
             -sdk iphoneos \
             -derivedDataPath build \
@@ -62,8 +150,9 @@ jobs:
             CODE_SIGN_IDENTITY="" \
             build
           mkdir -p Payload
-          cp -r build/Build/Products/Release-iphoneos/App.app Payload/
+          cp -r build/Build/Products/Release-iphoneos/Raabta.app Payload/
           zip -r Raabta-unsigned.ipa Payload
+          ls -lh Raabta-unsigned.ipa
 
       - name: Upload Raabta-unsigned.ipa artifact
         uses: actions/upload-artifact@v4

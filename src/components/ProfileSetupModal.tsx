@@ -6,6 +6,7 @@ import {
   Copy,
   Download,
   FileText,
+  Lock,
   LogOut,
   Palette,
   Phone,
@@ -18,6 +19,7 @@ import {
   X,
 } from 'lucide-react';
 import { Avatar } from './Avatar';
+import { hashPin, savePinHash } from './PinLockScreen';
 import { formatPhoneDisplay, isValidPhoneInput } from '../firebase';
 import {
   BUBBLE_RADIUS_CLASSES,
@@ -46,6 +48,9 @@ interface ProfileSetupModalProps {
   existingProfile: UserProfile | null;
   preferences: AppPreferences;
   onPreferencesChange: (next: AppPreferences) => void;
+  hasPin?: boolean;
+  onPinHashChange?: (nextHash: string) => void;
+  onLockNow?: () => void;
   onSave: (data: {
     phone: string;
     displayName: string;
@@ -58,12 +63,16 @@ interface ProfileSetupModalProps {
 
 export function ProfileSetupModal({
   mode,
+  uid,
   userEmail,
   initialDisplayName,
   initialPhotoURL,
   existingProfile,
   preferences,
   onPreferencesChange,
+  hasPin = false,
+  onPinHashChange,
+  onLockNow,
   onSave,
   onClose,
   onSignOut,
@@ -89,9 +98,40 @@ export function ProfileSetupModal({
       ? Notification.permission
       : 'unsupported'
   );
+  const [pinInput, setPinInput] = useState('');
+  const [pinConfirm, setPinConfirm] = useState('');
+  const [pinMsg, setPinMsg] = useState('');
+  const [pinError, setPinError] = useState('');
 
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const previewTheme = getTextTheme(preferences.textTheme);
+
+  const handleSavePin = async () => {
+    setPinError('');
+    setPinMsg('');
+    if (!/^\d{4}$/.test(pinInput)) {
+      setPinError('Enter exactly 4 digits (0-9).');
+      return;
+    }
+    if (pinInput !== pinConfirm) {
+      setPinError('PIN entries do not match.');
+      return;
+    }
+    const h = await hashPin(uid, pinInput);
+    savePinHash(uid, h);
+    onPinHashChange?.(h);
+    setPinInput('');
+    setPinConfirm('');
+    setPinMsg(hasPin ? 'Security PIN updated!' : 'Security PIN enabled!');
+    setTimeout(() => setPinMsg(''), 2500);
+  };
+
+  const handleRemovePin = () => {
+    savePinHash(uid, '');
+    onPinHashChange?.('');
+    setPinMsg('Security PIN removed.');
+    setTimeout(() => setPinMsg(''), 2200);
+  };
 
   const handlePhotoPick = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -666,6 +706,86 @@ export function ProfileSetupModal({
 
         {mode === 'settings' && tab === 'account' && (
           <div className="space-y-3 animate-fade-in-up">
+            {/* Free 4-Digit Security PIN Lock */}
+            <div className="rounded-2xl border border-emeraldGlow-500/30 bg-obsidian-850 p-4 space-y-3">
+              <div className="flex items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <Lock className="h-4 w-4 text-emeraldGlow-400" />
+                  <p className="text-xs font-bold text-white">App Security PIN Lock</p>
+                </div>
+                <span
+                  className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                    hasPin
+                      ? 'bg-emeraldGlow-500/20 text-emeraldGlow-400'
+                      : 'bg-white/10 text-white/60'
+                  }`}
+                >
+                  {hasPin ? 'Active' : 'Off'}
+                </span>
+              </div>
+              <p className="text-[11px] text-royal-300/75 leading-relaxed">
+                Protect your chats on this device with a 4-digit PIN whenever you reopen Raabta.
+              </p>
+
+              <div className="grid grid-cols-2 gap-2">
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pinInput}
+                  onChange={(e) => setPinInput(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder={hasPin ? 'New 4-digit PIN' : '4-digit PIN'}
+                  className="rounded-xl border border-white/10 bg-obsidian-900 px-3 py-2 text-center text-sm tracking-widest text-white placeholder-white/35 focus:border-emeraldGlow-400 focus:outline-none"
+                />
+                <input
+                  type="password"
+                  inputMode="numeric"
+                  maxLength={4}
+                  value={pinConfirm}
+                  onChange={(e) => setPinConfirm(e.target.value.replace(/\D/g, '').slice(0, 4))}
+                  placeholder="Confirm PIN"
+                  className="rounded-xl border border-white/10 bg-obsidian-900 px-3 py-2 text-center text-sm tracking-widest text-white placeholder-white/35 focus:border-emeraldGlow-400 focus:outline-none"
+                />
+              </div>
+
+              {pinError && (
+                <p role="alert" className="text-[11px] font-semibold text-red-300">
+                  {pinError}
+                </p>
+              )}
+              {pinMsg && (
+                <p className="text-[11px] font-semibold text-emeraldGlow-400">{pinMsg}</p>
+              )}
+
+              <div className="flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  onClick={() => void handleSavePin()}
+                  className="flex-1 rounded-xl bg-gradient-to-r from-emeraldGlow-500 to-royal-600 px-3 py-2 text-xs font-bold text-white transition hover:brightness-110"
+                >
+                  {hasPin ? 'Update PIN' : 'Enable PIN'}
+                </button>
+                {hasPin && onLockNow && (
+                  <button
+                    type="button"
+                    onClick={onLockNow}
+                    className="rounded-xl border border-royal-400/40 bg-royal-600/20 px-3 py-2 text-xs font-semibold text-royal-300 hover:bg-royal-600 hover:text-white"
+                  >
+                    Lock Now
+                  </button>
+                )}
+                {hasPin && (
+                  <button
+                    type="button"
+                    onClick={handleRemovePin}
+                    className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/20"
+                  >
+                    Turn Off
+                  </button>
+                )}
+              </div>
+            </div>
+
             <div className="rounded-2xl border border-white/10 bg-obsidian-850 p-4 space-y-2">
               <p className="text-[10px] font-bold uppercase tracking-wider text-royal-300/75">
                 Signed In Account
